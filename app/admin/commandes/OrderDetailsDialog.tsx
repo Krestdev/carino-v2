@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Bike, CalendarClock, Loader2, MapPin, MessageSquare, Phone, ShoppingBag, User } from "lucide-react";
+import { Bike, CalendarClock, Loader2, MapPin, MessageSquare, Phone, RefreshCw, ShoppingBag, User } from "lucide-react";
 import { XAF } from "@/lib/functions";
 import { zoneLivraisons } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -20,6 +20,10 @@ interface OrderDetailsDialogProps {
     open: boolean;
     onClose: () => void;
     uuid: string | null;
+    /** Commande payée non transmise à Zelty : propose de la resynchroniser */
+    canSync: boolean;
+    syncing: boolean;
+    onSync: (uuid: string) => void;
 }
 
 // Les frais de livraison sont envoyés comme une ligne de commande (« Livraison 1 Yde »…)
@@ -49,7 +53,7 @@ const InfoRow = ({ icon: Icon, label, children }: { icon: typeof User; label: st
     </div>
 );
 
-const OrderDetailsDialog = ({ open, onClose, uuid }: OrderDetailsDialogProps) => {
+const OrderDetailsDialog = ({ open, onClose, uuid, canSync, syncing, onSync }: OrderDetailsDialogProps) => {
     const orders = new UserQuery();
 
     const orderData = useQuery({
@@ -186,7 +190,13 @@ const OrderDetailsDialog = ({ open, onClose, uuid }: OrderDetailsDialogProps) =>
                         </div>
 
                         {/* Pied */}
-                        <div className="shrink-0 flex justify-end border-t border-gray-200 px-6 py-3">
+                        <div className="shrink-0 flex justify-end gap-2 border-t border-gray-200 px-6 py-3">
+                            {canSync && (
+                                <Button className="gap-2" disabled={syncing} onClick={() => onSync(currentOrder.uuid)}>
+                                    <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
+                                    Synchroniser avec Zelty
+                                </Button>
+                            )}
                             <Button variant="outline" onClick={onClose}>
                                 Fermer
                             </Button>

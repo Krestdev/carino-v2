@@ -1,3 +1,18 @@
+import type { AdminOrderListItem } from "@/types/types";
+import { AxiosError } from "axios";
+
+/** Commande payée dont l'envoi à Zelty a échoué : elle peut être resynchronisée */
+export const canRetryZeltySync = (order: AdminOrderListItem) =>
+    order.status === "SYNC_FAILED" && !!order.payments?.some((payment) => payment.status === "SUCCESS");
+
+/** Raison renvoyée par l'API quand la synchronisation échoue */
+export const syncErrorMessage = (error: unknown) => {
+    const message = error instanceof AxiosError ? error.response?.data?.message : null;
+    if (Array.isArray(message)) return message.join(", ");
+    if (typeof message === "string" && message) return message;
+    return "réessayez dans un instant";
+};
+
 export const statusLabel = (status: string) => {
     switch (status) {
         case "PAID":

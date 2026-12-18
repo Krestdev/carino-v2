@@ -45,7 +45,7 @@ import { AdminOrderListItem } from "@/types/types";
 import OrderDetailsDialog from "./OrderDetailsDialog";
 import StatCards, { type StatCardItem } from "@/components/admin/StatCards";
 import { computeOrderStats, ORDER_STATS_LIMIT } from "@/lib/order-stats";
-import { statusBadgeClass, statusLabel } from "./status";
+import { canRetryZeltySync, statusBadgeClass, statusLabel, syncErrorMessage } from "./status";
 
 interface FilterState {
     status: string;
@@ -64,11 +64,6 @@ const formatDate = (date: string) => {
         hour: "2-digit",
         minute: "2-digit",
     });
-};
-
-const canRetryZeltySync = (order: AdminOrderListItem) => {
-    const isPaid = order.payments?.some((payment) => payment.status === "SUCCESS");
-    return isPaid && order.status === "SYNC_FAILED";
 };
 
 const OrdersPage = () => {
@@ -103,12 +98,13 @@ const OrdersPage = () => {
 
     const retryZeltyMutation = useMutation({
         mutationFn: (uuid: string) => orderQuery.retryZeltySync(uuid),
-        onSuccess: () => {
+        onSuccess: (_data, uuid) => {
             toast.success("Commande renvoyée à Zelty avec succès");
             queryClient.invalidateQueries({ queryKey: ["orders", "admin"] });
+            queryClient.invalidateQueries({ queryKey: ["order", "admin", uuid] });
         },
-        onError: () => {
-            toast.error("Échec de l'envoi de la commande vers Zelty");
+        onError: (error) => {
+            toast.error(`Échec de l'envoi vers Zelty : ${syncErrorMessage(error)}`);
         },
     });
 
@@ -308,13 +304,14 @@ const OrdersPage = () => {
                                                 {canRetryZeltySync(order) && (
                                                     <Button
                                                         variant="outline"
-                                                        size="icon"
-                                                        className="h-8 w-8"
-                                                        title="Renvoyer vers Zelty"
+                                                        size="sm"
+                                                        className="h-8 gap-1.5"
+                                                        title="Renvoyer la commande payée vers Zelty"
                                                         disabled={retrying}
                                                         onClick={() => retryZeltyMutation.mutate(order.uuid)}
                                                     >
                                                         <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} />
+                                                        Synchroniser
                                                     </Button>
                                                 )}
                                             </div>
@@ -362,6 +359,9 @@ const OrdersPage = () => {
                 open={dialogOpen}
                 onClose={handleCloseDialog}
                 uuid={selectedUuid}
+                canSync={orders.some((order) => order.uuid === selectedUuid && canRetryZeltySync(order))}
+                syncing={retryZeltyMutation.isPending && retryZeltyMutation.variables === selectedUuid}
+                onSync={(uuid) => retryZeltyMutation.mutate(uuid)}
             />
         </div>
     );

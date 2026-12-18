@@ -133,6 +133,9 @@ export function extractPaymentStatus(payload: any): OrderOutcome | null {
   if (!rawStatus) return null;
 
   const normalizedStatus = String(rawStatus).toUpperCase();
+  // SYNC_FAILED : le client a payé, seul l'envoi à Zelty a échoué (renvoyé depuis
+  // l'admin). À ne pas lire comme un paiement échoué, sinon il paierait deux fois.
+  if (normalizedStatus === "SYNC_FAILED") return "SUCCESS";
   if (SUCCESS_KEYWORDS.some((keyword) => normalizedStatus.includes(keyword))) {
     return "SUCCESS";
   }
