@@ -1,9 +1,14 @@
 import type { AdminOrderListItem } from "@/types/types";
 import { AxiosError } from "axios";
 
-/** Commande payée dont l'envoi à Zelty a échoué : elle peut être resynchronisée */
-export const canRetryZeltySync = (order: AdminOrderListItem) =>
-    order.status === "SYNC_FAILED" && !!order.payments?.some((payment) => payment.status === "SUCCESS");
+/**
+ * Commande dont l'envoi à Zelty a échoué : elle peut être resynchronisée.
+ * SYNC_FAILED n'arrive qu'après paiement ; on ne bloque que si l'API fournit
+ * les paiements et qu'aucun n'a réussi.
+ */
+export const canRetryZeltySync = (order: { status?: string; payments?: AdminOrderListItem["payments"] }) =>
+    order.status === "SYNC_FAILED" &&
+    (!order.payments?.length || order.payments.some((payment) => payment.status === "SUCCESS"));
 
 /** Raison renvoyée par l'API quand la synchronisation échoue */
 export const syncErrorMessage = (error: unknown) => {
@@ -13,12 +18,18 @@ export const syncErrorMessage = (error: unknown) => {
     return "réessayez dans un instant";
 };
 
-export const statusLabel = (status: string) => {
+export const statusLabel = (status?: string) => {
     switch (status) {
         case "PAID":
             return "Payée";
         case "CONFIRMED":
             return "Confirmée";
+        case "PREPARING":
+            return "En préparation";
+        case "READY":
+            return "Prête";
+        case "DELIVERED":
+            return "Livrée";
         case "AWAITING_PAYMENT":
             return "En attente de paiement";
         case "CANCELLED":
@@ -30,14 +41,17 @@ export const statusLabel = (status: string) => {
         case "SYNC_FAILED":
             return "Échec de synchronisation";
         default:
-            return status;
+            return status || "Inconnu";
     }
 };
 
-export const statusBadgeClass = (status: string) => {
+export const statusBadgeClass = (status?: string) => {
     switch (status) {
         case "PAID":
         case "CONFIRMED":
+        case "PREPARING":
+        case "READY":
+        case "DELIVERED":
         case "COMPLETED":
             return "bg-emerald-50 text-emerald-700 border-emerald-200";
         case "AWAITING_PAYMENT":

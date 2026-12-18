@@ -13,6 +13,7 @@ import { FileText } from "lucide-react";
 import { useState } from "react";
 import Loading from "@/app/loading";
 import { XAF } from "@/lib/functions";
+import { isPaidStatus } from "@/lib/order-stats";
 import { useQuery } from "@tanstack/react-query";
 import UserQuery from "@/queries/userQueries";
 import OrderPDF from "./OrderInvoice";
@@ -88,7 +89,7 @@ const ViewOrderDialog = ({
   const frais =
     towns?.find((town) => town.quartier === livraison)?.price ?? 0;
 
-  const isPaid = currentOrder.status === "PAID" || currentOrder.status === "CONFIRMED"
+  const isPaid = isPaidStatus(currentOrder.status)
 
   return (
     <Dialog open={open} onOpenChange={onClose}>

@@ -14,14 +14,12 @@ import { XAF } from "@/lib/functions";
 import { zoneLivraisons } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import UserQuery from "@/queries/userQueries";
-import { statusBadgeClass, statusLabel } from "./status";
+import { canRetryZeltySync, statusBadgeClass, statusLabel } from "./status";
 
 interface OrderDetailsDialogProps {
     open: boolean;
     onClose: () => void;
     uuid: string | null;
-    /** Commande payée non transmise à Zelty : propose de la resynchroniser */
-    canSync: boolean;
     syncing: boolean;
     onSync: (uuid: string) => void;
 }
@@ -53,7 +51,7 @@ const InfoRow = ({ icon: Icon, label, children }: { icon: typeof User; label: st
     </div>
 );
 
-const OrderDetailsDialog = ({ open, onClose, uuid, canSync, syncing, onSync }: OrderDetailsDialogProps) => {
+const OrderDetailsDialog = ({ open, onClose, uuid, syncing, onSync }: OrderDetailsDialogProps) => {
     const orders = new UserQuery();
 
     const orderData = useQuery({
@@ -191,7 +189,7 @@ const OrderDetailsDialog = ({ open, onClose, uuid, canSync, syncing, onSync }: O
 
                         {/* Pied */}
                         <div className="shrink-0 flex justify-end gap-2 border-t border-gray-200 px-6 py-3">
-                            {canSync && (
+                            {canRetryZeltySync(currentOrder) && (
                                 <Button className="gap-2" disabled={syncing} onClick={() => onSync(currentOrder.uuid)}>
                                     <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
                                     Synchroniser avec Zelty

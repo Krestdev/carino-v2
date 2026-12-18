@@ -10,6 +10,7 @@ import {
 
 import { MyOrdersResponse, AddressData } from "@/types/types";
 import { XAF } from "@/lib/functions";
+import { isPaidStatus } from "@/lib/order-stats";
 
 // Enregistrer une police
 Font.register({
@@ -387,7 +388,7 @@ const OrderPDF = ({
               </Text>
 
               <Text style={styles.statusValue}>
-                {order.status === "PAID" || order.status === "CONFIRMED" ? "Payé" : "Non payé"}
+                {isPaidStatus(order.status) ? "Payé" : "Non payé"}
               </Text>
             </View>
 

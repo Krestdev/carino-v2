@@ -1,6 +1,6 @@
 "use client"
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
 import { AxiosError } from "axios";
@@ -44,7 +44,7 @@ import { XAF } from "@/lib/functions";
 import { AdminOrderListItem } from "@/types/types";
 import OrderDetailsDialog from "./OrderDetailsDialog";
 import StatCards, { type StatCardItem } from "@/components/admin/StatCards";
-import { computeOrderStats, ORDER_STATS_LIMIT } from "@/lib/order-stats";
+import { computeOrderStats, ORDER_STATS_PAGE_SIZE } from "@/lib/order-stats";
 import { canRetryZeltySync, statusBadgeClass, statusLabel, syncErrorMessage } from "./status";
 
 interface FilterState {
@@ -89,10 +89,10 @@ const OrdersPage = () => {
         enabled: isAllowed,
     });
 
-    // Statistiques : calculées sur les dernières commandes, indépendamment de la page affichée
+    // Statistiques : calculées sur toutes les commandes, indépendamment de la page affichée
     const statsData = useQuery({
         queryKey: ["orders", "admin", "stats"],
-        queryFn: () => orderQuery.getAllOrders("1", String(ORDER_STATS_LIMIT)),
+        queryFn: () => orderQuery.getEveryOrder(ORDER_STATS_PAGE_SIZE),
         enabled: isAllowed,
     });
 
@@ -108,7 +108,26 @@ const OrdersPage = () => {
         },
     });
 
-    const orders: AdminOrderListItem[] = useMemo(() => ordersData.data?.data ?? [], [ordersData.data]);
+    const listedOrders: AdminOrderListItem[] = useMemo(() => ordersData.data?.data ?? [], [ordersData.data]);
+
+    // La liste peut arriver sans statut : on le lit alors dans le détail de chaque
+    // commande de la page (même clé de cache que la fenêtre de détail).
+    const { orders, statusLoading } = useQueries({
+        queries: listedOrders.map((order) => ({
+            queryKey: ["order", "admin", order.uuid],
+            queryFn: () => orderQuery.getOne(order.uuid),
+            enabled: isAllowed && !order.status,
+        })),
+        combine: (details) => ({
+            orders: listedOrders.map((order, index) =>
+                order.status
+                    ? order
+                    : { ...order, status: details[index]?.data?.status, payments: order.payments ?? details[index]?.data?.payments }
+            ),
+            statusLoading: details.some((detail) => detail.isLoading),
+        }),
+    });
+
     const meta = ordersData.data?.meta;
     const totalCount = meta?.total ?? orders.length;
     const totalPages = meta?.lastPage ?? 1;
@@ -116,7 +135,7 @@ const OrdersPage = () => {
     const canGoNext = currentPage < totalPages;
 
     const statusOptions = useMemo(() => {
-        return Array.from(new Set(orders.map((order) => order.status)));
+        return Array.from(new Set(orders.map((order) => order.status).filter((status) => !!status))) as string[];
     }, [orders]);
 
     // Filtrer les données de la page en cours
@@ -162,17 +181,17 @@ const OrdersPage = () => {
         return null;
     }
 
-    const statsOrders = statsData.data?.data ?? [];
+    const statsOrders = statsData.data ?? [];
     const stats = computeOrderStats(statsOrders);
-    const statsCount = statsOrders.length;
-    // Si l'historique dépasse la limite, on précise sur combien de commandes porte le calcul
-    const statsScope = (statsData.data?.meta?.total ?? 0) > statsCount ? ` (${statsCount} dernières)` : "";
-    const statValue = (n: number) => (statsData.isLoading ? "…" : n);
+    // Lecture échouée, ou liste sans statut ni paiements : « — » plutôt qu'un faux 0
+    const statsUnavailable =
+        statsData.isError || (statsOrders.length > 0 && statsOrders.every((order) => !order.status || !order.payments));
+    const statValue = (n: number | string) => (statsData.isLoading ? "…" : statsUnavailable ? "—" : n);
     const statItems: StatCardItem[] = [
         { title: "Total des commandes", value: totalCount, description: "Commandes en ligne reçues", icon: ShoppingBag, iconClass: "bg-blue-100 text-blue-600" },
-        { title: "Payées", value: statValue(stats.paid), description: `Payées ou confirmées${statsScope}`, icon: CheckCircle, iconClass: "bg-emerald-100 text-emerald-600" },
-        { title: "En attente de paiement", value: statValue(stats.awaitingPayment), description: `Paiement non finalisé${statsScope}`, icon: Clock, iconClass: "bg-amber-100 text-amber-600" },
-        { title: "Chiffre d'affaires", value: statsData.isLoading ? "…" : XAF.format(stats.revenue), description: `Commandes payées${statsScope}`, icon: Wallet, iconClass: "bg-purple-100 text-purple-600" },
+        { title: "Payées", value: statValue(stats.paid), description: "Y compris non reçues par Zelty", icon: CheckCircle, iconClass: "bg-emerald-100 text-emerald-600" },
+        { title: "En attente de paiement", value: statValue(stats.awaitingPayment), description: "Paiement non finalisé", icon: Clock, iconClass: "bg-amber-100 text-amber-600" },
+        { title: "Chiffre d'affaires", value: statValue(XAF.format(stats.revenue)), description: "Paiements réussis", icon: Wallet, iconClass: "bg-purple-100 text-purple-600" },
     ];
 
     const handleViewOrder = (order: AdminOrderListItem) => {
@@ -281,7 +300,7 @@ const OrdersPage = () => {
                                         </TableCell>
                                         <TableCell>
                                             <Badge className={statusBadgeClass(order.status)}>
-                                                {statusLabel(order.status)}
+                                                {!order.status && statusLoading ? "…" : statusLabel(order.status)}
                                             </Badge>
                                         </TableCell>
                                         <TableCell className="text-right font-semibold text-gray-900">
@@ -359,7 +378,6 @@ const OrdersPage = () => {
                 open={dialogOpen}
                 onClose={handleCloseDialog}
                 uuid={selectedUuid}
-                canSync={orders.some((order) => order.uuid === selectedUuid && canRetryZeltySync(order))}
                 syncing={retryZeltyMutation.isPending && retryZeltyMutation.variables === selectedUuid}
                 onSync={(uuid) => retryZeltyMutation.mutate(uuid)}
             />

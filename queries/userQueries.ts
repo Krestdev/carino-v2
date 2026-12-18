@@ -1,5 +1,5 @@
 import AxiosConfig from "@/providers/axios";
-import { AdminOrdersResponse, checkTransactionStatus, MyOrdersResponse, Order, OrdersData, Retry, User, UserLogin, UserOrdersResponse, UserRegistration } from "@/types/types";
+import { AdminOrderListItem, AdminOrdersResponse, checkTransactionStatus, MyOrdersResponse, Order, OrdersData, Retry, User, UserLogin, UserOrdersResponse, UserRegistration } from "@/types/types";
 import { AxiosInstance, AxiosRequestConfig } from "axios";
 
 // Token statique partagé (identique pour les commandes invité et connectées,
@@ -62,6 +62,19 @@ export default class UserQuery {
     return this.api
       .get(`${this.route1}/admin/all`, { params: { page, limit } })
       .then((res) => res.data);
+  };
+
+  // Admin uniquement : toutes les commandes, page par page (pour des totaux justes)
+  getEveryOrder = async (pageSize: number): Promise<AdminOrderListItem[]> => {
+    // Par uuid : une commande passée pendant la lecture décale les pages et créerait des doublons
+    const orders = new Map<string, AdminOrderListItem>();
+    let lastPage = 1;
+    for (let page = 1; page <= lastPage; page++) {
+      const res = await this.getAllOrders(String(page), String(pageSize));
+      res.data.forEach((order) => orders.set(order.uuid, order));
+      lastPage = res.meta?.lastPage ?? 1;
+    }
+    return Array.from(orders.values());
   };
 
   // Admin uniquement : renvoie à Zelty une commande dont la synchro a échoué (statut SYNC_FAILED)

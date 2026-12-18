@@ -7,6 +7,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { XAF } from "@/lib/functions";
+import { isPaidStatus } from "@/lib/order-stats";
 import { AddressData, OrdersData } from "@/types/types";
 import { useState } from "react";
 import { LuEye } from "react-icons/lu";
@@ -101,7 +102,7 @@ const OrderRow = ({ order, index, onView }: { order: OrdersData; index: number; 
         {`Ref-${currentOrder?.uuid?.slice(0, 15)}...`}
       </TableCell>
       <TableCell>{
-        currentOrder?.status === "PAID" || currentOrder?.status === "CONFIRMED" ?
+        isPaidStatus(currentOrder?.status) ?
           <div className="flex flex-row items-center gap-1">
             <div className="bg-green-600 h-2 w-2 rounded-full" />
             {"Payé"}

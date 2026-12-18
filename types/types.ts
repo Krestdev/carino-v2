@@ -518,6 +518,7 @@ export interface MyOrdersResponse {
   updated_at: string;
   is_delivred: boolean;
   is_paid: boolean;
+  payments?: AdminOrderPayment[];
 
   address: {
     id: number;
@@ -754,8 +755,9 @@ export interface AdminOrderListItem {
   total: number;
   mode: deliveryMode;
   registration: string;
-  status: string;
-  payments: AdminOrderPayment[];
+  // Absents de /orders/admin/all selon la version de l'API : à lire alors dans /orders/{uuid}
+  status?: string;
+  payments?: AdminOrderPayment[];
   id_restaurant: number | null;
   first_name: string;
   phone: string | null;
