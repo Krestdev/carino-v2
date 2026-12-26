@@ -15,7 +15,14 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "./ui/drawer";
-import { CircleUser, FileText, ForkKnife, History, Home, LucideMenu, ShoppingCart, Star } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "./ui/dropdown-menu";
+import { cartes } from "@/data/cartes";
+import { ChevronDown, CircleUser, FileText, ForkKnife, History, Home, LucideMenu, ShoppingCart, Star } from "lucide-react";
 import ReservationQuery from "@/queries/bookingsQuery";
 import { useQuery } from "@tanstack/react-query";
 import UserQuery from "@/queries/userQueries";
@@ -67,7 +74,7 @@ const Header = () => {
   const links = [
     { icon: Home, name: "Accueil", href: "/" },
     { icon: ForkKnife, name: "Catalogue", href: "/catalogue" },
-    { icon: FileText, name: "La carte", href: "/telechargement/catalogue.pdf" },
+    { icon: FileText, name: "Nos cartes", href: "#", items: cartes },
     !!token
       ? { icon: CircleUser, name: "Profil", href: "/profil" }
       : { icon: CircleUser, name: "Se connecter", href: "#" },
@@ -113,13 +120,26 @@ const Header = () => {
           {"Catalogue"}
         </Link>
 
-        <Link
-          target="_blank"
-          href={"/telechargement/catalogue.pdf"}
-          className="h-10 w-fit flex px-3 py-1 text-white"
-        >
-          {"La carte"}
-        </Link>
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger className="group h-10 w-fit flex gap-1 px-3 py-1 text-white whitespace-nowrap cursor-pointer">
+            {"Nos cartes"}
+            <ChevronDown className="mt-1 size-4 transition-transform group-data-[state=open]:rotate-180" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {cartes.map((carte) => (
+              <DropdownMenuItem key={carte.href} asChild>
+                <a
+                  href={carte.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="cursor-pointer"
+                >
+                  {carte.name}
+                </a>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <img
@@ -236,28 +256,51 @@ const Header = () => {
                 </DrawerTitle>
               </DrawerHeader>
               <div className="flex flex-col">
-                {links.map((link) => (
-                  <Button
-                    key={link.name}
-                    variant="ghost"
-                    size="lg"
-                    className={cn(
-                      "h-13 w-fit flex px-3 py-1 text-white",
-                      path === link.href && "text-[#FFC336]",
-                    )}
-                    onClick={() => {
-                      setOpen(false);
-                      if (link.name === "Se connecter") {
-                        setOpenLogSign(true);
-                      } else {
-                        router.push(link.href);
-                      }
-                    }}
-                  >
-                    <link.icon className="h-4! w-4!" />
-                    {link.name}
-                  </Button>
-                ))}
+                {links.map((link) =>
+                  link.items ? (
+                    <div key={link.name} className="flex flex-col px-3 py-1">
+                      <span className="flex h-11 items-center gap-2 text-sm font-medium text-white">
+                        <link.icon className="size-4" />
+                        {link.name}
+                      </span>
+                      <div className="ml-2 flex flex-col border-l border-white/20 pl-4">
+                        {link.items.map((carte) => (
+                          <a
+                            key={carte.href}
+                            href={carte.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex min-h-11 items-center text-sm text-white"
+                            onClick={() => setOpen(false)}
+                          >
+                            {carte.name}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <Button
+                      key={link.name}
+                      variant="ghost"
+                      size="lg"
+                      className={cn(
+                        "h-13 w-fit flex px-3 py-1 text-white",
+                        path === link.href && "text-[#FFC336]",
+                      )}
+                      onClick={() => {
+                        setOpen(false);
+                        if (link.name === "Se connecter") {
+                          setOpenLogSign(true);
+                        } else {
+                          router.push(link.href);
+                        }
+                      }}
+                    >
+                      <link.icon className="h-4! w-4!" />
+                      {link.name}
+                    </Button>
+                  ),
+                )}
                 {/* Ajout du lien Admin dans le drawer pour les admins */}
                 {(user?.role === "ADMIN" || user?.role === "MANAGER" || user?.role === "WAITER") && (
                   <DrawerClose>
